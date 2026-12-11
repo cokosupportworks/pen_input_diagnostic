@@ -1,11 +1,11 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ペン・両手接触テスト</title><link rel="stylesheet" href="style.css"></head><body>
-<header><h1>ペン・両手接触テスト <small>1.1.0</small></h1>
-<div class="settings"><label>受信方式 <select id="preset"><option value="pointer-capture">① Pointer＋明示Capture</option><option value="pointer-only">② Pointerのみ</option><option value="touch-only">③ Touchのみ</option></select></label><label>入力 <select id="input"><option value="auto">指・ペンで書く</option><option value="pen">ペンで書く</option></select></label></div>
-<div class="actions"><button id="start">30秒の記録を開始</button><button id="stop" disabled>停止</button><button id="save" disabled>診断を保存</button><button id="clear">筆跡を消す</button></div>
-<div class="status" role="status"><strong id="status">準備できました</strong><span id="elapsed">0.0 / 30秒</span></div>
-<p id="instruction" class="instruction">開始すると６秒ごとに手順が変わります。</p>
-<div class="counts" aria-label="受信数"><span>PEペン <b id="penCount">0</b></span><span>PE指 <b id="touchCount">0</b></span><span>TEペン <b id="stylusCount">0</b></span><span>取消 <b id="cancelCount">0</b></span></div>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ペン・接触履歴テスト</title><link rel="stylesheet" href="style.css"></head><body>
+<header><h1>ペン・接触履歴テスト <small>1.2.0</small></h1>
+<div class="settings"><label>受信 <select id="preset"><option value="touch-only">Touchのみ</option><option value="pointer-only">Pointerのみ</option><option value="pointer-capture">Pointer＋明示Capture</option></select></label><label>操作制限 <select id="gestures"><option value="app">本体と同じ制限</option><option value="minimal">比較用：マス内のみ</option></select></label><label>入力 <select id="input"><option value="auto">指・ペン</option><option value="pen">ペン専用</option></select></label></div>
+<div class="actions"><button id="start">３分の記録を開始</button><button id="stop" disabled>停止</button><button id="save" disabled>診断を保存</button><button id="mark" disabled>反応なしの印</button><button id="clear">筆跡を消す</button></div>
+<div class="status"><strong id="status" role="status">準備できました</strong><span id="elapsed">0.0 / 180秒</span><span id="sync" aria-label="動画との同期合図">待機</span></div>
+<p id="instruction">手元を別の端末で撮影し、開始ボタンを押してください。</p>
+<div class="counts"><span>ペン通知 <b id="penCount">0</b></span><span>線あり <b id="lineCount">0</b></span><span>点のみ等 <b id="shortCount">0</b></span><span>印 <b id="markCount">0</b></span></div>
 </header>
-<main id="surface"><div class="rest left"><span>左手を置く場所</span></div><div id="square" class="square"><span class="model" aria-hidden="true">あ</span><canvas id="ink" aria-label="ここで指またはペンを使って書く"></canvas></div><div class="rest right"><span>右手の小指付近を<br>置く場所</span></div></main>
-<footer><span>青：ペン　橙：指　灰：マウス</span><span id="result">条件を変える前に、記録を保存してください。</span><a href="README.txt" target="_blank">使い方</a></footer>
-<script src="engine.js"></script><script src="app.js"></script></body></html>
+<main id="surface"><div class="rest left"><span>左手を置く場所</span></div><div id="square"><span class="model" aria-hidden="true">あ</span><canvas id="ink" aria-label="自由に書くマス"></canvas></div><div class="rest right"><span>右手の小指付近を<br>置く場所</span></div></main>
+<footer><span>青：ペン　橙：指</span><span id="result">線の有無と接触の履歴を記録します。</span><a href="README.txt" target="_blank">使い方</a></footer>
+<script src="engine.js"></script><script src="history.js"></script><script src="app.js"></script></body></html>
