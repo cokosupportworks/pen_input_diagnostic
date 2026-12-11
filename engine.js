@@ -3,7 +3,7 @@
 class PenDiagnostic {
  constructor(options={}){this.options={penOnly:false,earlyEnd:false,...options};this.active=null;this.lastPen=-Infinity;this.decisions={};this.callbacks={};}
  configure(options){this.options={...this.options,...options};}
- decision(action,reason,event,extra={}){this.decisions[action]=(this.decisions[action]||0)+1;this.callbacks.log?.({action,reason,pointerId:event?.pointerId,pointerType:event?.pointerType,...extra});}
+ decision(action,reason,event,extra={}){this.decisions[action]=(this.decisions[action]||0)+1;this.callbacks.log?.({action,reason,pointerId:event?.pointerId,pointerType:event?.pointerType,inputSource:event?.inputSource||'pointer',...extra});}
  cancel(reason,event,now){if(!this.active)return;const old=this.active;this.active=null;if(old.type==='pen')this.lastPen=now;this.callbacks.cancel?.(old,reason);this.decision('cancel',reason,event,{activeId:old.id,activeType:old.type});}
  handle(event,inSquare,now,samples=[]){
   const type=event.pointerType||'touch';
@@ -17,7 +17,7 @@ class PenDiagnostic {
    this.decision('accept','stroke-start',event);this.callbacks.begin?.(event);return;
   }
   if(!this.active||event.pointerId!==this.active.id)return;
-  if(event.type==='pointercancel'){this.cancel('browser-pointercancel',event,now);return;}
+  if(event.type==='pointercancel'){this.cancel(event.inputSource==='touch'?'browser-touchcancel':'browser-pointercancel',event,now);return;}
   if(event.type==='pointermove'){
    const hover=this.active.type==='pen'&&event.buttons===0&&event.pressure===0;
    const batchContact=samples.some(p=>p.buttons===1||p.pressure>0);
