@@ -1,11 +1,11 @@
 (function(){
 'use strict';
-const VERSION='1.2.0',LIMIT=120000,POINT_LIMIT=60000,MOVE_INTERVAL=20,DURATION=180000,PREROLL=3000;
+const VERSION='1.3.0',LIMIT=120000,POINT_LIMIT=60000,MOVE_INTERVAL=20,DURATION=180000,PREROLL=3000;
 const $=id=>document.getElementById(id),canvas=$('ink'),ctx=canvas.getContext('2d'),engine=new PenDiagnostic();
 let session=null,recording=false,timer=null,started=0,phase='idle',writingStart=null,history=new ContactHistory(),seq=0,lastMove=new Map(),boundFamily=null;
 let strokes=[],current=null,pointCount=0,transform={width:1,height:1,dpr:1};const captures=new Set();
 function now(){return Math.round((performance.now()-started)*10)/10;}
-function options(){const preset=$('preset').value;return {preset,input:$('input').value,penOnly:$('input').value==='pen',earlyEnd:false,blanketTouchCancel:false,eventFamily:preset==='touch-only'?'touch':'pointer',explicitCapture:preset==='pointer-capture',gesturePolicy:$('gestures').value,backgroundTouchAction:$('gestures').value==='app'?'none':'auto'};}
+function options(){const preset=$('preset').value;return {preset,input:$('input').value,penOnly:$('input').value==='pen',earlyEnd:false,blanketTouchCancel:false,eventFamily:preset==='touch-only'?'touch':'pointer',explicitCapture:preset==='pointer-capture',gesturePolicy:$('gestures').value,backgroundStartPrevention:$('gestures').value==='early',backgroundTouchAction:$('gestures').value!=='minimal'?'none':'auto'};}
 function append(entry){if(!recording||!session)return;if(session.events.length>=LIMIT){session.dropped++;return;}session.events.push({seq:++seq,t:now(),phase,...entry});}
 function role(target){if(target===canvas||target?.closest?.('#square'))return 'square';if(target?.closest?.('button,select,input,a'))return 'control';if(target?.closest?.('.rest.left'))return 'left-rest';if(target?.closest?.('.rest.right'))return 'right-rest';if(target?.closest?.('#surface'))return 'background';return 'outside-surface';}
 function zone(x,y){const r=canvas.getBoundingClientRect();if(y<r.top)return 'above-square';if(y>r.top+r.height)return 'below-square';if(x<r.left)return 'left-of-square';if(x>r.left+r.width)return 'right-of-square';return 'inside-square';}
@@ -34,14 +34,15 @@ function pointerHandler(e){if(!recording)return;const t=now(),target=role(e.targ
 }
 function touchValue(t){return {id:t.identifier,type:t.touchType||'unknown',force:t.force,x:t.clientX,y:t.clientY,radiusX:t.radiusX,radiusY:t.radiusY,reportedTarget:t.target?role(t.target):'unavailable',zone:zone(t.clientX,t.clientY)};}
 function touchHandler(e){if(!recording)return;const t=now(),target=role(e.target),changed=Array.from(e.changedTouches||[]),o=options(),inSquare=target==='square',activeChanged=changed.some(c=>c.identifier===engine.active?.id);
- const multiMain=o.gesturePolicy==='app'&&e.target?.closest?.('#surface')&&e.touches?.length>1;
- const shouldCancel=['touchstart','touchmove'].includes(e.type)&&(inSquare||activeChanged||multiMain),before=e.defaultPrevented;
+ const multiMain=o.gesturePolicy!=='minimal'&&e.target?.closest?.('#surface')&&e.touches?.length>1;
+ const backgroundEarly=o.backgroundStartPrevention&&target!=='square'&&target!=='control';
+ const shouldCancel=['touchstart','touchmove'].includes(e.type)&&(inSquare||activeChanged||multiMain||backgroundEarly),before=e.defaultPrevented;
  if(shouldCancel&&e.cancelable)e.preventDefault();
  history.observe('touch',e.type,changed.map(touchValue),t,target);
  history.observe('touch','touchsnapshot',Array.from(e.touches||[]).map(touchValue),t,target);
  session.received.touchEvents++;session.received.stylusTouches+=changed.filter(c=>c.touchType==='stylus').length;if(e.type==='touchcancel')session.received.cancel++;
  const recorded=e.type==='touchmove'?changed.filter(c=>retainMove('t:'+c.identifier,t)):changed;
- if(recorded.length||e.type!=='touchmove')append({kind:'touch',event:e.type,target,totalTouches:e.touches?.length||0,changedCount:changed.length,cancelable:e.cancelable,defaultPreventedBefore:before,defaultPreventedAfter:e.defaultPrevented,appCancellation:shouldCancel?(multiMain?'writing-or-multitouch':'writing-gesture'):null,changed:recorded.map(touchValue),eventTime:e.timeStamp});
+ if(recorded.length||e.type!=='touchmove')append({kind:'touch',event:e.type,target,totalTouches:e.touches?.length||0,changedCount:changed.length,cancelable:e.cancelable,defaultPreventedBefore:before,defaultPreventedAfter:e.defaultPrevented,appCancellation:shouldCancel?(backgroundEarly?'background-from-first-contact':multiMain?'writing-or-multitouch':'writing-gesture'):null,backgroundEarly:!!backgroundEarly,changed:recorded.map(touchValue),eventTime:e.timeStamp});
  if(phase!=='free')return;
  const mapped={touchstart:'pointerdown',touchmove:'pointermove',touchend:'pointerup',touchcancel:'pointercancel'}[e.type];
  const ordered=e.type==='touchstart'?[...changed].sort((a,b)=>(b.touchType==='stylus')-(a.touchType==='stylus')):changed;
@@ -49,8 +50,8 @@ function touchHandler(e){if(!recording)return;const t=now(),target=role(e.target
 }
 const pointerTypes=['pointerdown','pointermove','pointerup','pointercancel','gotpointercapture','lostpointercapture'],touchTypes=['touchstart','touchmove','touchend','touchcancel'];
 function bindFamily(family){if(boundFamily===family)return;if(boundFamily==='pointer')for(const type of pointerTypes)document.removeEventListener(type,pointerHandler,true);if(boundFamily==='touch')for(const type of touchTypes)document.removeEventListener(type,touchHandler,true);if(family==='pointer')for(const type of pointerTypes)document.addEventListener(type,pointerHandler,{capture:true,passive:false});if(family==='touch')for(const type of touchTypes)document.addEventListener(type,touchHandler,{capture:true,passive:false});boundFamily=family;}
-function configure(){engine.cancel('configuration-change',null,performance.now());engine.configure(options());document.body.classList.toggle('block-background',options().gesturePolicy==='app');bindFamily(options().eventFamily);}
-for(const type of ['gesturestart','gesturechange'])document.addEventListener(type,e=>{if(options().gesturePolicy!=='app')return;if(e.cancelable)e.preventDefault();append({kind:'gesture-blocked',event:type});},{capture:true,passive:false});
+function configure(){engine.cancel('configuration-change',null,performance.now());engine.configure(options());document.body.classList.toggle('block-background',options().gesturePolicy!=='minimal');bindFamily(options().eventFamily);}
+for(const type of ['gesturestart','gesturechange'])document.addEventListener(type,e=>{if(options().gesturePolicy==='minimal')return;if(e.cancelable)e.preventDefault();append({kind:'gesture-blocked',event:type});},{capture:true,passive:false});
 function lock(value){for(const id of ['preset','gestures','input','start'])$(id).disabled=value;$('stop').disabled=!value;$('mark').disabled=!value;$('save').disabled=value||!session;}
 function update(){if(!session)return;const t=now();if(recording){if(phase==='countdown'&&t>=PREROLL){phase='free';writingStart=t;session.writingStartT=t;append({kind:'video-sync',cue:'green-recording-start'});$('sync').textContent='記録中';$('sync').className='running';$('instruction').textContent='手の置く順番や待ち時間を変えながら、自由に書いてください。';}else if(phase==='countdown'){$('sync').textContent=String(Math.max(1,Math.ceil((PREROLL-t)/1000)));}
  $('elapsed').textContent=(writingStart===null?0:Math.min(DURATION,t-writingStart)/1000).toFixed(1)+' / 180秒';}
